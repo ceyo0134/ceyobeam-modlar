@@ -2,11 +2,12 @@
 """Ceyobeam mod deposu: gelenleri denetler, yayinlar; sahibin komutlarini uygular.
 
 isle     bekleyen modlari sirayla denetle / yayinla
+konu     GitHub formundan (Issues) gelen modu denetle / yayinla
 komut    sahibin konu yorumundaki komutu uygula (sil, tamam, liste)
 olay     siteden gelen sil / sikayet istegi
 bakim    indirme sayilari, eski taslaklarin silinmesi, takilanlarin tekrari
 """
-import base64, hashlib, io, json, os, re, subprocess, sys, tempfile, time, urllib.error, urllib.parse, urllib.request
+import hashlib, io, json, os, re, subprocess, sys, tempfile, time, zipfile, urllib.error, urllib.parse, urllib.request
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ad as Ad, glb
 
@@ -115,7 +116,7 @@ def yayinla(r, d, img):
     n = eski['surum'] + 1 if eski else 1; tag = 'mod-%s-%d-%s' % (no, n, r['tag_name'][6:12])
     y = iste('/releases', 'POST', {'tag_name': tag, 'target_commitish': 'main', 'name': b['ad'], 'body': 'Ceyobeam modu. Yapan: %s' % kacis(b['yapan']), 'make_latest': 'false'}); dosya = no + '.cybem'
     a = iste('%s/repos/%s/releases/%d/assets?name=%s' % (YUK, REPO, y['id'], dosya), 'POST', ham=d, bas={'Content-Type': 'application/octet-stream'})
-    m = {'id': no, 'ad': b['ad'], 'yapan': b['yapan'], 'aciklama': b['aciklama'], 'kaynak': b['kaynak'], 'boyut': len(d), 'sha': hashlib.sha256(d).hexdigest(), 'url': a['browser_download_url'], 'resim': '', 'surum': n, 'tarih': time.strftime('%Y-%m-%d'), 'indirme': eski['indirme'] if eski else 0, 'onceki': eski['indirme'] if eski else 0, 'sifre': b.get('sifre', '') if eski else b.get('yeniSifre', ''), 'yayin': y['id']}
+    m = {'id': no, 'ad': b['ad'], 'yapan': b['yapan'], 'aciklama': b['aciklama'], 'kaynak': b['kaynak'], 'boyut': len(d), 'sha': hashlib.sha256(d).hexdigest(), 'url': a['browser_download_url'], 'resim': '', 'surum': n, 'tarih': time.strftime('%Y-%m-%d'), 'indirme': eski['indirme'] if eski else 0, 'onceki': eski['indirme'] if eski else 0, 'sifre': b.get('sifre', '') if eski else b.get('yeniSifre', ''), 'yayin': y['id'], 'gonderen': b.get('gonderen', '') or (eski or {}).get('gonderen', ''), 'konu': b.get('konu', 0) or (eski or {}).get('konu', 0)}
 
     def yaz(L):
         if img:
@@ -138,12 +139,15 @@ def yayin_sil(no, tag=None):
 def hazirla(r):
     d = ek_indir(r, 'mod.cybem', ENCOK)
     if not d: raise glb.Red('Mod dosyası gelmemiş.')
-    b = r['bilgi']
+    return hazirla2(r['bilgi'], d, ek_indir(r, 'resim', 8 << 20))
+
+
+def hazirla2(b, d, i):
     for k, n in (('ad', 24), ('yapan', 24), ('aciklama', 300), ('kaynak', 200)): b[k] = duz(b.get(k), n)
     if not Ad.ad_gecerli(b['ad']): raise glb.Red('Mod adı 2-24 harf olmalı; harf, rakam, boşluk ve tire kullan.')
     b['yapan'] = b['yapan'] or 'Adsız'
     if Ad.kufur(b['ad'], b['yapan'], b['aciklama'], b['kaynak']): raise glb.Red('Ad ya da açıklamada uygunsuz kelime var.')
-    d = glb.temizle(denetle(glb.temizle(d))); i = ek_indir(r, 'resim', 8 << 20)
+    d = glb.temizle(denetle(glb.temizle(d)))
     if i:
         try: i = resim(i)
         except Exception: raise glb.Red('Resim açılamadı. JPG ya da PNG gönder.')
@@ -179,15 +183,62 @@ def mod_sil(no):
     yayin_sil(b[-1]['yayin']); return True
 
 
+# ---------------------------------------------------------------- GitHub formu
+def zip_ac(d):
+    try: z = zipfile.ZipFile(io.BytesIO(d)); l = z.infolist()
+    except zipfile.BadZipFile: raise glb.Red('Zip dosyası açılamadı.')
+    if len(l) > 50: raise glb.Red('Zip içinde çok fazla dosya var.')
+    def al(kosul, sinir):
+        x = next((x for x in l if not x.is_dir() and kosul(x.filename.rsplit('/', 1)[-1].lower())), None)
+        if not x: return None, ''
+        if x.file_size > sinir: raise glb.Red('Zip içindeki dosya çok büyük.')
+        try:
+            with z.open(x) as f: v = f.read(sinir + 1)
+        except (zipfile.BadZipFile, NotImplementedError, RuntimeError, OSError, EOFError): raise glb.Red('Zip dosyası bozuk ya da şifreli.')
+        if len(v) > sinir: raise glb.Red('Zip içindeki dosya çok büyük.')
+        return v, x.filename.rsplit('/', 1)[-1]
+    m, ad = al(lambda a: a.endswith(('.cybem', '.glb')), ENCOK)
+    if not m: raise glb.Red('Zip içinde .cybem dosyası yok.')
+    j, _ = al(lambda a: a == 'bilgi.json', 20000); i, _ = al(lambda a: a.endswith(('.jpg', '.jpeg', '.png', '.webp')), 8 << 20)
+    try: b = json.loads(j.decode('utf8')) if j else {}
+    except ValueError: b = {}
+    return m, i, b if isinstance(b, dict) else {}, ad.rsplit('.', 1)[0]
+
+
+def konu():
+    k = json.load(open(os.environ['GITHUB_EVENT_PATH'], encoding='utf8'))['issue']; no, kim, metin = k['number'], k['user']['login'], k.get('body') or ''
+    if not re.match(r'\s*mod\s*:', k['title'], re.I): return
+
+    def de(m): iste('/issues/%d/comments' % no, 'POST', {'body': m}); iste('/issues/%d' % no, 'PATCH', {'state': 'closed'})
+    try:
+        g = re.search(r'https://github\.com/(?:user-attachments/files/\d+|%s/files/\d+)/[\w.%%\-]+\.zip' % re.escape(REPO), metin)
+        if not g: raise glb.Red('Zip dosyası eklenmemiş. Yeniden gönderirken yazının içinde dosyanın adı görünene kadar bekle.')
+        if kim != SAHIP:
+            gun = time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(time.time() - 86400)); say = [x for x in iste('/issues?state=all&per_page=100&since=%s&creator=%s' % (gun, urllib.parse.quote(kim))) if x['created_at'] >= gun and re.match(r'\s*mod\s*:', x['title'], re.I)]
+            if len(say) > 5: raise glb.Red('Günde en çok 5 mod gönderebilirsin. Yarın yine dene.')
+        with urllib.request.urlopen(urllib.request.Request(g.group(0), headers={'User-Agent': 'ceyobeam-modlar'}), timeout=300) as r: z = r.read(ENCOK + 1)
+        if len(z) > ENCOK: raise glb.Red('Dosya çok büyük.')
+        d, i, b, dosya = zip_ac(z); b = {x: str(b.get(x) or '') for x in ('ad', 'yapan', 'aciklama', 'kaynak')}
+        b['ad'] = b['ad'] or re.sub(r'[^\w \-()]', ' ', re.sub(r'^\s*mod\s*:', '', k['title'], flags=re.I)).strip()[:24] or dosya[:24]; b['yapan'] = b['yapan'] or kim; b['gonderen'] = kim; b['konu'] = no
+        d, i = hazirla2(b, d, i); eski = next((m for m in liste()['modlar'] if m['ad'].lower() == b['ad'].lower() and m.get('gonderen') == kim), None)      # ayni kisi ayni isimle gonderirse gunceller
+        if eski: b['mod'] = eski['id']; b['sifre'] = eski['sifre']
+        n = yayinla({'bilgi': b, 'tag_name': 'gelen-k%d' % no}, d, i)
+        de('**%s** yayında! Oyunda MODLAR > MOD İNDİR listesinde çıkar, görünmesi 5 dakikayı bulabilir.\n\nSitedeki sayfası: https://%s.github.io/%s/#/mod/%s\n\nSilmek için buraya `sil` yaz. Güncellemek için aynı isimle yeniden gönder.' % (kacis(b['ad']), SAHIP, REPO.split('/')[1], n))
+    except glb.Red as e: de('Yayınlanamadı: %s\n\nDüzeltip siteden yeniden gönderebilirsin.' % kacis(str(e)))
+
+
 # ---------------------------------------------------------------- sahibin komutlari
 def komut():
     o = json.load(open(os.environ['GITHUB_EVENT_PATH'], encoding='utf8')); k = o['issue']; y = o['comment']
-    if y['user']['login'] != SAHIP or 'pull_request' in k: return
+    if 'pull_request' in k or y['user']['login'] not in (SAHIP, k['user']['login']): return
     s = Ad.sade(y['body'].split('\n')[0]).strip() if not re.match(r'\s*sil\s+\S', y['body'], re.I) else 'sil'; bot = k['user']['login'] == 'github-actions[bot]'; metin = k.get('body') or ''; no = k['number']
 
     def de(m, kapat=False):
         iste('/issues/%d/comments' % no, 'POST', {'body': m})
         if kapat: iste('/issues/%d' % no, 'PATCH', {'state': 'closed'})
+    m = next((x for x in liste()['modlar'] if x.get('konu') == no), None)
+    if s == 'sil' and m and y['user']['login'] in (SAHIP, m.get('gonderen')): return de('Silindi: ' + kacis(m['ad']) if mod_sil(m['id']) else 'Mod zaten yok.', True)
+    if y['user']['login'] != SAHIP: return      # bundan sonrasi yalniz depo sahibinin
     mo = re.search(r'<!-- mod:([a-z0-9-]+) -->', metin) if bot else None; ist = re.match(r'\s*sil\s+(\S.*)', y['body'], re.I)
     if s == 'liste':
         L = liste()['modlar']; return de('\n'.join('- **%s** (%s), yapan: %s. Silmek için: `sil %s`' % (kacis(m['ad']), m['id'], kacis(m['yapan']), m['id']) for m in L[:100]) or 'Henüz mod yok.')
@@ -225,4 +276,4 @@ def bakim():
     degistir('Indirme sayilari', yaz)
 
 
-if __name__ == '__main__': {'isle': isle, 'komut': komut, 'olay': olay, 'bakim': bakim, 'yayin': yayin}[sys.argv[1]]()
+if __name__ == '__main__': {'isle': isle, 'konu': konu, 'komut': komut, 'olay': olay, 'bakim': bakim, 'yayin': yayin}[sys.argv[1]]()

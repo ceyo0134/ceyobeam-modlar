@@ -1,11 +1,12 @@
 name: Komut ve istekler
 on:
+  issues: { types: [opened] }
   issue_comment: { types: [created] }
   repository_dispatch: { types: [sil, sikayet] }
 permissions: { contents: write, issues: write }
 jobs:
   istek:
-    if: github.event_name == 'repository_dispatch' || github.event.comment.user.login == github.repository_owner
+    if: github.event_name != 'issue_comment' || github.event.comment.user.login == github.repository_owner || github.event.comment.user.login == github.event.issue.user.login
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -14,5 +15,5 @@ jobs:
       - run: sudo apt-get update -qq && sudo apt-get install -yqq python3-pil > /dev/null
       - env:
           GITHUB_TOKEN: ${{ github.token }}
-          IS: ${{ github.event_name == 'issue_comment' && 'komut' || 'olay' }}
+          IS: ${{ github.event_name == 'issues' && 'konu' || github.event_name == 'issue_comment' && 'komut' || 'olay' }}
         run: python3 araclar/isle.py "$IS"
