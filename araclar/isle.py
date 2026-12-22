@@ -183,6 +183,24 @@ def mod_sil(no):
     yayin_sil(b[-1]['yayin']); return True
 
 
+# ---------------------------------------------------------------- silme onayi
+def silme_yaz(no, deger):
+    def yaz(L):
+        m = next((x for x in L['modlar'] if x['id'] == no), None)
+        if not m: return False
+        if deger: m['silme'] = deger
+        else: m.pop('silme', None)
+        return True
+    return degistir('Silme %s: %s' % (deger or 'temizlendi', no), yaz)
+
+
+def silme_iste(m):
+    """Silme hemen yapilmaz: depo sahibine issue acilir (GitHub e-posta yollar), onay beklenir."""
+    if m.get('silme') == 'bekliyor': return
+    silme_yaz(m['id'], 'bekliyor')
+    konu_ac('Silme onayı: ' + m['ad'], '@%s bir modun silinmesi isteniyor. Onaylıyor musun?\n\n- Mod: **%s**\n- Yapan: %s\n\nSilmek için bu yazının altına **onay**, modu tutmak için **red** yaz (e-postayı yanıtlayarak da olur).\n\n<!-- mod:%s -->\n<!-- silme -->' % (SAHIP, kacis(m['ad']), kacis(m['yapan']), m['id']), 'silme')
+
+
 # ---------------------------------------------------------------- GitHub formu
 def zip_ac(d):
     try: z = zipfile.ZipFile(io.BytesIO(d)); l = z.infolist()
@@ -237,7 +255,8 @@ def komut():
         iste('/issues/%d/comments' % no, 'POST', {'body': m})
         if kapat: iste('/issues/%d' % no, 'PATCH', {'state': 'closed'})
     m = next((x for x in liste()['modlar'] if x.get('konu') == no), None)
-    if s == 'sil' and m and y['user']['login'] in (SAHIP, m.get('gonderen')): return de('Silindi: ' + kacis(m['ad']) if mod_sil(m['id']) else 'Mod zaten yok.', True)
+    if s == 'sil' and m and y['user']['login'] == SAHIP: return de('Silindi: ' + kacis(m['ad']) if mod_sil(m['id']) else 'Mod zaten yok.', True)
+    if s == 'sil' and m and y['user']['login'] == m.get('gonderen'): silme_iste(m); return de('Silme isteği site sahibine gönderildi. Onaylanınca silinecek.')
     if y['user']['login'] != SAHIP: return      # bundan sonrasi yalniz depo sahibinin
     mo = re.search(r'<!-- mod:([a-z0-9-]+) -->', metin) if bot else None; ist = re.match(r'\s*sil\s+(\S.*)', y['body'], re.I)
     if s == 'liste':
@@ -245,6 +264,10 @@ def komut():
     if ist:
         a = ist.group(1).strip().strip('`').lower(); m = next((x for x in liste()['modlar'] if x['id'] == a or x['ad'].lower() == a), None)
         return de('Silindi: ' + kacis(m['ad']) if m and mod_sil(m['id']) else 'Bu isimde mod bulamadım. Listeyi görmek için `liste` yaz.')
+    if mo and '<!-- silme -->' in metin:
+        if s in ('onay', 'onayla', 'evet', 'sil'): return de('Onaylandı, mod silindi.' if mod_sil(mo.group(1)) else 'Mod zaten yok.', True)
+        if s in ('red', 'reddet', 'hayir', 'tamam', 'kapat'): silme_yaz(mo.group(1), 'red'); return de('Reddedildi, mod duruyor.', True)
+        return de('**onay** ya da **red** yaz.')
     if s == 'sil' and mo: return de('Mod silindi.' if mod_sil(mo.group(1)) else 'Mod zaten yok.', True)
     if s in ('tamam', 'kapat') and bot: return de('Kapattım, mod duruyor.', True)
 
@@ -253,7 +276,7 @@ def olay():
     o = json.load(open(os.environ['GITHUB_EVENT_PATH'], encoding='utf8')); p = o.get('client_payload', {}); m = next((x for x in liste()['modlar'] if x['id'] == p.get('mod')), None)
     if not m: return print('mod yok')
     if o['action'] == 'sil':
-        if p.get('sifre') == m['sifre'] and m['sifre']: mod_sil(m['id'])
+        if p.get('sifre') == m['sifre'] and m['sifre']: silme_iste(m)
     elif o['action'] == 'sikayet':
         ac = iste('/issues?state=open&labels=sikayet&per_page=100'); v = next((x for x in ac if '<!-- mod:%s -->' % m['id'] in (x['body'] or '')), None); n = kacis(duz(p.get('neden'), 400).replace('://', ' ')) or 'yazılmamış'
         if v: iste('/issues/%d/comments' % v['number'], 'POST', {'body': 'Bir şikâyet daha: ' + n}) if v['comments'] < 20 else None
