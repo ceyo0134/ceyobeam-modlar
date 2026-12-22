@@ -1,19 +1,18 @@
 #!/usr/bin/env python3
-"""Ceyobeam mod deposu: gelenleri denetler, tarar, yayinlar; sahibin komutlarini uygular.
+"""Ceyobeam mod deposu: gelenleri denetler, yayinlar; sahibin komutlarini uygular.
 
-isle     bekleyen modlari sirayla denetle / tara / yayinla
-komut    sahibin konu yorumundaki komutu uygula (onayla, sil, liste)
+isle     bekleyen modlari sirayla denetle / yayinla
+komut    sahibin konu yorumundaki komutu uygula (sil, tamam, liste)
 olay     siteden gelen sil / sikayet istegi
-bakim    indirme sayilari, eski taslaklarin silinmesi, tarama tekrari
+bakim    indirme sayilari, eski taslaklarin silinmesi, takilanlarin tekrari
 """
 import base64, hashlib, io, json, os, re, subprocess, sys, tempfile, time, urllib.error, urllib.parse, urllib.request
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ad as Ad, glb
 
 KOK = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); REPO = os.environ.get('GITHUB_REPOSITORY', 'ceyo0134/ceyobeam-modlar'); SAHIP = REPO.split('/')[0]
-API = os.environ.get('GITHUB_API_URL', 'https://api.github.com'); YUK = os.environ.get('YUKLEME_URL', 'https://uploads.github.com'); VT = os.environ.get('VT_URL', 'https://www.virustotal.com/api/v3')
-ESIK = 4                  # VirusTotal'da bundan COK motor virus derse sahibine sorulur
-ENCOK = 100 << 20; BEKLE = float(os.environ.get('VT_BEKLE', '20'))
+API = os.environ.get('GITHUB_API_URL', 'https://api.github.com'); YUK = os.environ.get('YUKLEME_URL', 'https://uploads.github.com')
+ENCOK = 100 << 20
 
 
 def iste(yol, tur='GET', veri=None, ham=None, bas=None, ikili=False):
@@ -99,39 +98,6 @@ def resim(d):
     Image.MAX_IMAGE_PIXELS = 40_000_000; i = ImageOps.exif_transpose(Image.open(io.BytesIO(d), formats=['PNG', 'JPEG', 'WEBP'])).convert('RGB'); i = ImageOps.fit(i, (800, 450)); b = io.BytesIO(); i.save(b, 'JPEG', quality=84); return b.getvalue()
 
 
-def clam(d):
-    """True temiz, metin virus adi, None calismadi."""
-    with tempfile.NamedTemporaryFile(suffix='.cybem') as f:
-        f.write(d); f.flush(); os.chmod(f.name, 0o644)
-        try: s = subprocess.run(['clamscan', '--no-summary', '--max-filesize=110M', '--max-scansize=400M', f.name], capture_output=True, text=True, timeout=600)
-        except (OSError, subprocess.TimeoutExpired): return None
-    return True if s.returncode == 0 else s.stdout.split(':', 1)[-1].strip() if s.returncode == 1 else None
-
-
-def virustotal(d):
-    """(bulan, toplam, rapor linki) ya da None: tarama yapilamadi."""
-    k = os.environ.get('VT_KEY', '').strip()
-    if not k: print('VT_KEY yok'); return None
-    b = {'x-apikey': k, 'Accept': 'application/json'}; sha = hashlib.sha256(d).hexdigest(); rap = 'https://www.virustotal.com/gui/file/' + sha
-
-    def say(s):
-        bul = s.get('malicious', 0) + s.get('suspicious', 0); top = bul + s.get('harmless', 0) + s.get('undetected', 0); return (bul, top, rap) if top >= 20 else None
-    try:
-        try:
-            s = say(iste(VT + '/files/' + sha, bas=b)['data']['attributes'].get('last_analysis_stats', {}))
-            if s: return s
-        except urllib.error.HTTPError as e:
-            if e.code != 404: raise
-        u = VT + '/files' if len(d) < 32 << 20 else iste(VT + '/files/upload_url', bas=b)['data']
-        s = 'ceyobeam' + sha[:24]; g = ('--%s\r\nContent-Disposition: form-data; name="file"; filename="mod.cybem"\r\nContent-Type: application/octet-stream\r\n\r\n' % s).encode() + d + ('\r\n--%s--\r\n' % s).encode()
-        i = iste(u, 'POST', ham=g, bas=dict(b, **{'Content-Type': 'multipart/form-data; boundary=' + s}))['data']['id']
-        for _ in range(45):
-            time.sleep(BEKLE); a = iste(VT + '/analyses/' + i, bas=b)['data']['attributes']
-            if a['status'] == 'completed': return say(a['stats'])
-    except (urllib.error.URLError, KeyError, TypeError, ValueError, OSError) as e: print('VirusTotal calismadi:', type(e).__name__, getattr(e, 'code', ''))
-    return None
-
-
 def duz(s, n): return re.sub(r'[\x00-\x1f\x7f<>`]', ' ', str(s or ''))[:n].strip()
 def kacis(s): return re.sub(r'([\\`*_{}\[\]()#+!|<>@~])', r'\\\1', s)      # konu metninde baskasini etiketleyemesin
 
@@ -187,13 +153,7 @@ def hazirla(r):
 def biri(r):
     b = r['bilgi']
     try:
-        d, i = hazirla(r); c = clam(d); v = virustotal(d)
-        if v is None or c is None:
-            b['deneme'] = b.get('deneme', 0) + 1
-            return durum(r, 'tekrar', 'Virüs taraması bekleniyor. Tarama bitince kendiliğinden yayınlanır.')
-        if v[0] > ESIK or c is not True:
-            no = konu_ac('Şüpheli mod: ' + b['ad'], '@%s bu modda virüs şüphesi var, **yayınlanmadı**.\n\n| | |\n|---|---|\n| Mod | %s |\n| Yapan | %s |\n| Boyut | %.1f MB |\n| VirusTotal | **%d / %d** ([rapor](%s)) |\n| ClamAV | %s |\n\nYayınlamak için yorum olarak **onayla**, silmek için **sil** yaz.\n\n<!-- %s -->' % (SAHIP, kacis(b['ad']), kacis(b['yapan']), len(d) / 1e6, v[0], v[1], v[2], 'temiz' if c is True else kacis(c), r['tag_name']), 'inceleme')
-            return durum(r, 'inceleme', 'Mod inceleniyor. Onaylanırsa yayınlanır.', konu=no, sha=hashlib.sha256(d).hexdigest())
+        d, i = hazirla(r)
         no = yayinla(r, d, i); durum(r, 'yayinda', 'Modun yayında!', yayin=no); ekler_sil(r)
     except glb.Red as e: durum(r, 'red', str(e)[:900]); ekler_sil(r)
 
@@ -228,21 +188,12 @@ def komut():
     def de(m, kapat=False):
         iste('/issues/%d/comments' % no, 'POST', {'body': m})
         if kapat: iste('/issues/%d' % no, 'PATCH', {'state': 'closed'})
-    g = re.search(r'<!-- (gelen-\w+) -->', metin) if bot else None; mo = re.search(r'<!-- mod:([a-z0-9-]+) -->', metin) if bot else None; ist = re.match(r'\s*sil\s+(\S.*)', y['body'], re.I)
+    mo = re.search(r'<!-- mod:([a-z0-9-]+) -->', metin) if bot else None; ist = re.match(r'\s*sil\s+(\S.*)', y['body'], re.I)
     if s == 'liste':
         L = liste()['modlar']; return de('\n'.join('- **%s** (%s), yapan: %s. Silmek için: `sil %s`' % (kacis(m['ad']), m['id'], kacis(m['yapan']), m['id']) for m in L[:100]) or 'Henüz mod yok.')
     if ist:
         a = ist.group(1).strip().strip('`').lower(); m = next((x for x in liste()['modlar'] if x['id'] == a or x['ad'].lower() == a), None)
         return de('Silindi: ' + kacis(m['ad']) if m and mod_sil(m['id']) else 'Bu isimde mod bulamadım. Listeyi görmek için `liste` yaz.')
-    if s in ('onayla', 'sil') and g:
-        r = next((x for x in taslaklar() if x['tag_name'] == g.group(1)), None)
-        if not r or r['bilgi'].get('durum') != 'inceleme': return de('Bu mod artık beklemede değil.', True)
-        if s == 'sil': durum(r, 'red', 'Mod onaylanmadı.'); ekler_sil(r); return de('Silindi, yayınlanmadı.', True)
-        try:
-            d, i = hazirla(r)
-            if hashlib.sha256(d).hexdigest() != r['bilgi'].get('sha'): return de('Dosya incelemeden sonra değişmiş, yayınlamadım.')
-            n = yayinla(r, d, i); durum(r, 'yayinda', 'Modun yayında!', yayin=n); ekler_sil(r); return de('Yayınlandı.', True)
-        except glb.Red as e: durum(r, 'red', str(e)); ekler_sil(r); return de('Yayınlanamadı: ' + kacis(str(e)), True)
     if s == 'sil' and mo: return de('Mod silindi.' if mod_sil(mo.group(1)) else 'Mod zaten yok.', True)
     if s in ('tamam', 'kapat') and bot: return de('Kapattım, mod duruyor.', True)
 

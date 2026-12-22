@@ -57,7 +57,7 @@ async function gonder(m, sifre) {
       const g = { ad: ad.value.trim(), bilet: c.bilet, sifre: c.sifre || sifre }; depo.yaz('sonGonderi', g); modlar = null; izle(g);
     } catch (h) { de(h.message, 'hata'); b.disabled = false; cub.hidden = true; }
   } }, y('label', null, 'Mod dosyası (.cybem)', dos), on, y('label', null, 'Araba adı', ad), y('label', null, 'Takma adın', yapan), y('label', null, 'Açıklama', y('small', null, 'İstersen boş bırak.'), acik), y('label', null, '3D model kimin?', kay), y('label', null, 'Resim', y('small', null, 'Seçmezsen yukarıdaki görüntü kullanılır. Oyundan ekran görüntüsü daha güzel durur.'), res), y('label', { c: 'onay' }, hak, y('span', null, 'Bu modeli paylaşma hakkım var. Uygunsuz ya da çalıntı modlar kaldırılır.')), cub, b, d);
-  koy(y('div', { c: 'ust' }, y('h1', null, m ? m.ad + ' modunu güncelle' : 'Modunu gönder'), y('p', null, 'Hesap açman gerekmiyor. Mod virüs taramasından geçince birkaç dakikada yayına girer.')), s && !m ? y('p', null, y('a', { href: '#/durum' }, 'Son gönderdiğin mod: ' + s.ad)) : null, f);
+  koy(y('div', { c: 'ust' }, y('h1', null, m ? m.ad + ' modunu güncelle' : 'Modunu gönder'), y('p', null, 'Hesap açman gerekmiyor. Mod kontrolden geçince birkaç dakikada yayına girer.')), s && !m ? y('p', null, y('a', { href: '#/durum' }, 'Son gönderdiğin mod: ' + s.ad)) : null, f);
 }
 
 function izle(g) {
@@ -65,7 +65,7 @@ function izle(g) {
   koy(y('div', { c: 'ust' }, y('h1', null, g.ad)), y('div', { c: 'kutu' }, k, a), g.sifre ? y('div', { c: 'kutu', style: 'margin-top:16px' }, y('h2', null, 'Mod şifren'), y('p', null, 'Modunu sonra güncellemek ya da silmek için gerekir. Bir yere yaz, başkasına verme.'), y('div', { c: 'sifre' }, g.sifre), kop) : null);
   const bak = async () => {
     if (no !== tur) return; try {
-      const c = await cagir('/durum', undefined, g.bilet), t = { bekliyor: 'Kontrol ve virüs taraması yapılıyor. 5-10 dakika sürebilir.', tekrar: c.mesaj, inceleme: c.mesaj, red: c.mesaj, yayinda: 'Modun yayında!', yukleniyor: 'Yükleme bitmemiş. Baştan gönder.' }; k.className = c.durum === 'yayinda' ? 'iyi' : c.durum === 'red' ? 'hata' : ''; k.textContent = t[c.durum] || c.mesaj || ''; a.textContent = c.durum === 'bekliyor' ? 'Sayfayı kapatabilirsin, işlem devam eder.' : '';
+      const c = await cagir('/durum', undefined, g.bilet), t = { bekliyor: 'Modun kontrol ediliyor. 1-3 dakika sürebilir.', tekrar: c.mesaj, red: c.mesaj, yayinda: 'Modun yayında!', yukleniyor: 'Yükleme bitmemiş. Baştan gönder.' }; k.className = c.durum === 'yayinda' ? 'iyi' : c.durum === 'red' ? 'hata' : ''; k.textContent = t[c.durum] || c.mesaj || ''; a.textContent = c.durum === 'bekliyor' ? 'Sayfayı kapatabilirsin, işlem devam eder.' : '';
       if (c.durum === 'yayinda' && c.mod) { modlar = null; a.replaceChildren(y('a', { href: '#/mod/' + c.mod }, 'Modun sayfasını aç'), ' (görünmesi 1-2 dakika sürebilir)'); return; } if (c.durum === 'red') { a.replaceChildren(y('a', { href: '#/gonder' }, 'Düzeltip yeniden gönder')); return; }
     } catch (h) { k.textContent = h.message; } setTimeout(bak, 20000);
   }; bak();

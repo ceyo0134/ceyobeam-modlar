@@ -16,7 +16,6 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
           CF_TOKEN: ${{ secrets.CF_TOKEN }}
           GH_PAT: ${{ secrets.GH_PAT }}
-          VT_VAR: ${{ secrets.VT_KEY != '' }}
         run: python3 isci/kur.py
       - name: Siteyi yayinla
         env: { GITHUB_TOKEN: '${{ github.token }}' }

@@ -8,19 +8,13 @@ concurrency: { group: mod, cancel-in-progress: false }      # bekleyen tek calis
 jobs:
   isle:
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
         with: { ref: main }
-      - name: Antivirusu hazirla
-        run: |
-          sudo apt-get update -qq && sudo apt-get install -yqq clamav python3-pil > /dev/null
-          sudo systemctl stop clamav-freshclam || true
-          for i in 1 2 3; do sudo freshclam --quiet && break; sleep 20; done
-          ls -la /var/lib/clamav
-      - name: Kontrol, tarama ve yayin
+      - run: sudo apt-get update -qq && sudo apt-get install -yqq python3-pil > /dev/null
+      - name: Kontrol ve yayin
         env:
           GITHUB_TOKEN: ${{ github.token }}
-          VT_KEY: ${{ secrets.VT_KEY }}
           IS: ${{ github.event_name == 'repository_dispatch' && 'isle' || 'bakim' }}
         run: python3 araclar/isle.py "$IS"

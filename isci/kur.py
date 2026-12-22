@@ -4,7 +4,7 @@ import json, os, re, secrets, subprocess, sys, time, urllib.error, urllib.reques
 
 B = os.path.dirname(os.path.abspath(__file__)); KOK = os.path.dirname(B); CF = 'https://api.cloudflare.com/client/v4'; AD = 'ceyobeam-mod'; REPO = os.environ['GITHUB_REPOSITORY']
 T, GH = os.environ.get('CF_TOKEN', '').strip(), os.environ.get('GH_PAT', '').strip()
-print('VT_KEY', 'var' if os.environ.get('VT_VAR') == 'true' else 'YOK'); print('CF_TOKEN', 'var' if T else 'YOK'); print('GH_PAT', 'var' if GH else 'YOK')
+print('CF_TOKEN', 'var' if T else 'YOK'); print('GH_PAT', 'var' if GH else 'YOK')
 if not T or not GH: print('::notice::Mod gonderme kapali: CF_TOKEN ya da GH_PAT eklenmemis.'); sys.exit(0)
 
 
