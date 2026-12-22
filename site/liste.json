@@ -2,6 +2,25 @@
  "surum": 1,
  "modlar": [
   {
+   "id": "bmw-i8-1",
+   "ad": "bmw_i8 (1)",
+   "yapan": "ceyo",
+   "aciklama": "",
+   "kaynak": "",
+   "boyut": 8010660,
+   "sha": "c4c1531a9aace37289ac1ca0cfa1f1be0fc28818850c65335330407f33bb8a50",
+   "url": "https://github.com/ceyo0134/ceyobeam-modlar/releases/download/mod-bmw-i8-1-1-k2/bmw-i8-1.cybem",
+   "resim": "resim/bmw-i8-1-1.jpg",
+   "surum": 1,
+   "tarih": "2026-12-22",
+   "indirme": 0,
+   "onceki": 0,
+   "sifre": "",
+   "yayin": 492979658,
+   "gonderen": "ceyo0134",
+   "konu": 2
+  },
+  {
    "id": "porsche-911-turbo",
    "ad": "porsche_911_turbo",
    "yapan": "ceyo",
