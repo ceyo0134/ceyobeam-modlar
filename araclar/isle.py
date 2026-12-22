@@ -218,12 +218,12 @@ def konu():
             if len(say) > 5: raise glb.Red('Günde en çok 5 mod gönderebilirsin. Yarın yine dene.')
         with urllib.request.urlopen(urllib.request.Request(g.group(0), headers={'User-Agent': 'ceyobeam-modlar'}), timeout=300) as r: z = r.read(ENCOK + 1)
         if len(z) > ENCOK: raise glb.Red('Dosya çok büyük.')
-        d, i, b, dosya = zip_ac(z); b = {x: str(b.get(x) or '') for x in ('ad', 'yapan', 'aciklama', 'kaynak')}
+        d, i, b, dosya = zip_ac(z); b = {x: str(b.get(x) or '') for x in ('ad', 'yapan', 'aciklama', 'kaynak', 'guncelle')}
         b['ad'] = b['ad'] or re.sub(r'[^\w \-()]', ' ', re.sub(r'^\s*mod\s*:', '', k['title'], flags=re.I)).strip()[:24] or dosya[:24]; b['yapan'] = b['yapan'] or kim; b['gonderen'] = kim; b['konu'] = no
-        d, i = hazirla2(b, d, i); eski = next((m for m in liste()['modlar'] if m['ad'].lower() == b['ad'].lower() and m.get('gonderen') == kim), None)      # ayni kisi ayni isimle gonderirse gunceller
+        d, i = hazirla2(b, d, i); eski = next((m for m in liste()['modlar'] if m['ad'].lower() == b['ad'].lower() and m.get('gonderen') == kim), None) if b['guncelle'] else None      # var olan isim ancak sahibi 'guncelle' derse degisir
         if eski: b['mod'] = eski['id']; b['sifre'] = eski['sifre']
         n = yayinla({'bilgi': b, 'tag_name': 'gelen-k%d' % no}, d, i)
-        de('**%s** yayında! Oyunda MODLAR > MOD İNDİR listesinde çıkar, görünmesi 5 dakikayı bulabilir.\n\nSitedeki sayfası: https://%s.github.io/%s/#/mod/%s\n\nSilmek için buraya `sil` yaz. Güncellemek için aynı isimle yeniden gönder.' % (kacis(b['ad']), SAHIP, REPO.split('/')[1], n))
+        de('**%s** yayında! Oyunda MODLAR > MOD İNDİR listesinde çıkar, görünmesi 5 dakikayı bulabilir.\n\nSitedeki sayfası: https://%s.github.io/%s/#/mod/%s\n\nSilmek için buraya `sil` yaz. Güncellemek için sitede "Modumu güncelle ya da sil" bölümüne gir.' % (kacis(b['ad']), SAHIP, REPO.split('/')[1], n))
     except glb.Red as e: de('Yayınlanamadı: %s\n\nDüzeltip siteden yeniden gönderebilirsin.' % kacis(str(e)))
 
 
