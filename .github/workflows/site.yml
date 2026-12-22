@@ -11,12 +11,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with: { ref: main }
-      - name: Gonderme aracisini kur
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-          CF_TOKEN: ${{ secrets.CF_TOKEN }}
-          GH_PAT: ${{ secrets.GH_PAT }}
-        run: python3 isci/kur.py
       - name: Siteyi yayinla
         env: { GITHUB_TOKEN: '${{ github.token }}' }
         run: python3 araclar/isle.py yayin

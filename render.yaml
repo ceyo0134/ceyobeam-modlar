@@ -1,0 +1,14 @@
+services:
+  - type: web
+    name: ceyobeam-mod
+    runtime: node
+    plan: free
+    region: frankfurt
+    buildCommand: "true"
+    startCommand: node isci/sunucu.mjs
+    autoDeploy: false
+    envVars:
+      - key: GH
+        sync: false
+      - key: NODE_VERSION
+        value: "22"

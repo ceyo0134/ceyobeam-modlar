@@ -47,7 +47,7 @@ async function dosya(env, req, tur) {
   const t = await biletAc(env, req.headers.get('X-Bilet')), n = +req.headers.get('Content-Length'), enc_ = tur === 'mod' ? ENCOK : RESIM; if (t.yuk < Date.now()) throw new Hata('Süre doldu, baştan gönder.', 403); if (!(n > 0 && n <= enc_)) throw new Hata('Dosya çok büyük.', 413);
   const r = await gh(env, '/releases/' + t.r); if (!r.draft || JSON.parse(r.body).durum !== 'yukleniyor') throw new Hata('Bu mod zaten gönderildi.', 409); const ad = tur === 'mod' ? 'mod.cybem' : 'resim';
   for (const a of r.assets) if (a.name === ad) await gh(env, '/releases/assets/' + a.id, { method: 'DELETE' });
-  const s = new FixedLengthStream(n); const g = req.body.pipeTo(s.writable); const y = gh(env, env.YUK + '/repos/' + env.REPO + '/releases/' + t.r + '/assets?name=' + ad, { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: s.readable }); await Promise.all([g, y]); return { tamam: true };
+  const s = new FixedLengthStream(n); const g = req.body.pipeTo(s.writable); const y = gh(env, env.YUK + '/repos/' + env.REPO + '/releases/' + t.r + '/assets?name=' + ad, { method: 'POST', headers: { 'Content-Type': 'application/octet-stream', 'Content-Length': String(n) }, body: s.readable, duplex: 'half' }); await Promise.all([g, y]); return { tamam: true };
 }
 async function bitir(env, req) {
   const t = await biletAc(env, req.headers.get('X-Bilet')), r = await gh(env, '/releases/' + t.r), b = JSON.parse(r.body); if (b.durum !== 'yukleniyor') return { durum: b.durum }; if (!r.assets.some(a => a.name === 'mod.cybem' && a.state === 'uploaded')) throw new Hata('Mod dosyası yüklenmemiş.');
