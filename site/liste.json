@@ -2,6 +2,25 @@
  "surum": 1,
  "modlar": [
   {
+   "id": "alpina-b6-e30",
+   "ad": "Alpina_B6_E30",
+   "yapan": "ceyo",
+   "aciklama": "",
+   "kaynak": "",
+   "boyut": 11995996,
+   "sha": "a72fe491486641b7734230cf2028fe4a2e1fd5bcfc4714880432289776fe0eab",
+   "url": "https://github.com/ceyo0134/ceyobeam-modlar/releases/download/mod-alpina-b6-e30-1-k4/alpina-b6-e30.cybem",
+   "resim": "resim/alpina-b6-e30-1.jpg",
+   "surum": 1,
+   "tarih": "2026-12-23",
+   "indirme": 0,
+   "onceki": 0,
+   "sifre": "",
+   "yayin": 494335325,
+   "gonderen": "ceyo0134",
+   "konu": 4
+  },
+  {
    "id": "bmw-i8-1",
    "ad": "bmw_i8 (1)",
    "yapan": "ceyo",
