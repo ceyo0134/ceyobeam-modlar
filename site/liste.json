@@ -2,6 +2,25 @@
  "surum": 1,
  "modlar": [
   {
+   "id": "cupra-terramar",
+   "ad": "cupra_terramar",
+   "yapan": "ceyo",
+   "aciklama": "",
+   "kaynak": "",
+   "boyut": 10492492,
+   "sha": "29e94b2cdce61f8c926bdd422bb981348842c77b01e93a053713bf02ffbd8e8c",
+   "url": "https://github.com/ceyo0134/ceyobeam-modlar/releases/download/mod-cupra-terramar-1-k6/cupra-terramar.cybem",
+   "resim": "resim/cupra-terramar-1.jpg",
+   "surum": 1,
+   "tarih": "2026-12-23",
+   "indirme": 0,
+   "onceki": 0,
+   "sifre": "",
+   "yayin": 494340480,
+   "gonderen": "ceyo0134",
+   "konu": 6
+  },
+  {
    "id": "alpina-b6-e30",
    "ad": "Alpina_B6_E30",
    "yapan": "ceyo",
