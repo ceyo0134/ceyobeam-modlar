@@ -24,3 +24,5 @@ model-viewer{width:100%;aspect-ratio:16/9;height:auto;background:linear-gradient
 .cubuk{height:10px;border-radius:5px;background:var(--yuz2);overflow:hidden}.cubuk i{display:block;height:100%;width:0;background:var(--vur);transition:width .2s}
 .kutu{background:var(--yuz);border-radius:8px;padding:18px;display:grid;gap:12px;max-width:620px}.kutu p{margin:0;overflow-wrap:anywhere}.hata{color:var(--kotu)}.iyi{color:var(--iyi)}.sifre{font:700 1.15rem/1.4 ui-monospace,Menlo,Consolas,monospace;background:var(--zemin);padding:12px 14px;border-radius:6px;overflow-wrap:anywhere;user-select:all}
 [hidden]{display:none!important}@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+
+.yasal{flex-basis:100%;max-width:70ch;margin:0 auto}.yasal summary{cursor:pointer;padding:10px 0;text-align:center}.yasal p{margin:0 0 10px}
